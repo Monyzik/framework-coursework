@@ -15,10 +15,17 @@ dependencies = [
     "Pillow>=13.0.0,<14",
     "ipykernel>=6,<8",
     "ipython>=8,<10",
-    "ipywidgets>=8,<9",
-    "packaging>=23",
     "huggingface_hub>=0.34,<3",
     "rapidfuzz>=3.9,<4",
+    "psutil>=5.9,<8",
+    "scipy>=1.13,<2",
+    "scikit-learn>=1.5,<2",
+]
+
+[project.optional-dependencies]
+fashion = [
+    "ultralytics==8.4.236",
+    "pytorch-fid==0.3.0",
 ]
 
 [tool.setuptools]

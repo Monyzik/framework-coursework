@@ -1,133 +1,123 @@
-import argparse
-import json
-import shutil
-import zipfile
-from io import BytesIO
-from pathlib import Path
+"""Подготовить локальные входы для ноутбуков курса."""
 
-import pandas as pd
+import argparse
+import csv
+from hashlib import sha256
+import shutil
+import stat
+from functools import partial
+from pathlib import Path, PurePosixPath
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
+
 from huggingface_hub import hf_hub_download
 
-FASHION_REVISION = '4b3e23d4c0a7efe634b410bacbb44624871d314f'
-FASHION_VERSION = '4.0.0'
-FASHION_IMAGE_COUNT = 3922
+text_archive = partial(hf_hub_download, "Monyzik/framework-coursework-text", repo_type="dataset",
+                       revision="450c1d6ab01dc0074b5f82eacee944fcb1f2fb58", token=False)
+fashion_file = partial(hf_hub_download, "Monyzik/fashion-dataset", repo_type="dataset",
+                       revision="675492a42174b973a4f69dacba44f1e31f0cb6e0", token=False)
 
 
-def download_text(root: Path) -> Path:
-    path = root / 'data/ruspellgold/test.jsonl'
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if path.is_file() and path.stat().st_size > 0:
-        print('RuSpellGold уже скачан.')
-        return path
-
-    downloaded = hf_hub_download(
-        repo_id='RussianNLP/RuSpellGold',
-        filename='data/complete_test/test.json',
-        repo_type='dataset',
-        revision='8b6694e45ac9222bc705ee4af9d6367ac083ff5c',
-        local_dir=path.parent / '.hf',
-        token=False,
-    )
-    temporary = path.with_suffix('.jsonl.tmp')
-    try:
-        shutil.copyfile(downloaded, temporary)
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
-    print('RuSpellGold скачан.')
-    return path
+def save(source, target, refresh=False):
+    if not refresh and target.is_file() and target.stat().st_size:
+        return
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=target.parent) as directory:
+        temporary = Path(directory) / target.name
+        with temporary.open("wb") as output:
+            shutil.copyfileobj(source, output)
+        temporary.replace(target)
 
 
-def download_fashion(root: Path) -> None:
-    raw = root / 'data/raw/imaterialist'
-    processed = root / 'data/processed'
-    raw.mkdir(parents=True, exist_ok=True)
-    processed.mkdir(parents=True, exist_ok=True)
-    metadata_files = {
-        'label_descriptions.json': raw / 'label_descriptions.json',
-        'annotations.csv': processed / 'selected_annotations.csv',
-        'image_manifest.csv': processed / 'image_manifest.csv',
-        'classes.json': processed / 'classes.json',
-        'dataset_info.json': processed / 'dataset_info.json',
-    }
-    def image_path(image_id: str) -> Path:
-        return raw / 'train' / f'{image_id}.jpg'
-
-    def has_image(image_id: str) -> bool:
-        path = image_path(image_id)
-        return path.is_file() and path.stat().st_size > 0
-
-    def valid_manifest(manifest: pd.DataFrame) -> bool:
-        return len(manifest) == FASHION_IMAGE_COUNT and manifest['ImageId'].is_unique
-
-    if all(path.is_file() and path.stat().st_size > 0 for path in metadata_files.values()):
-        info = json.loads(metadata_files['dataset_info.json'].read_text())
-        manifest = pd.read_csv(metadata_files['image_manifest.csv'], dtype={'ImageId': str})
-        if (info.get('version') == FASHION_VERSION and valid_manifest(manifest)
-                and all(map(has_image, manifest['ImageId']))):
-            print(f'Набор {FASHION_VERSION} уже скачан: {len(manifest)} фото.')
-            return
-
-    def release_archive(filename: str) -> zipfile.ZipFile:
-        return zipfile.ZipFile(hf_hub_download(
-            repo_id='Monyzik/fashion-4000',
-            filename=filename,
-            repo_type='dataset',
-            revision=FASHION_REVISION,
-            local_dir=raw / '.hf',
-            token=False,
-        ))
-
-    with release_archive('fashion-4000-metadata.zip') as archive:
-        manifest = pd.read_csv(
-            BytesIO(archive.read('fashion-4000/image_manifest.csv')), dtype={'ImageId': str}
-        )
-        if not valid_manifest(manifest):
-            raise ValueError(f'В архиве ожидались {FASHION_IMAGE_COUNT} уникальных фото.')
-        info = json.loads(archive.read('fashion-4000/dataset_info.json'))
-        if info.get('version') != FASHION_VERSION:
-            raise ValueError('В архиве найдена другая версия аннотаций.')
-
-        def copy_member(source_zip: zipfile.ZipFile, member: str, target: Path) -> None:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            temporary = target.with_name(target.name + '.tmp')
-            try:
-                with source_zip.open(member) as source, temporary.open('wb') as destination:
-                    shutil.copyfileobj(source, destination)
-                if temporary.stat().st_size == 0:
-                    raise ValueError(f'Пустой файл: {member}')
-                temporary.replace(target)
-            finally:
-                temporary.unlink(missing_ok=True)
-
-        missing = [image_id for image_id in manifest['ImageId'] if not has_image(image_id)]
-        if missing:
-            with release_archive('fashion-4000.zip') as images:
-                for image_id in missing:
-                    copy_member(images, f'fashion-4000/images/{image_id}.jpg', image_path(image_id))
-
-        metadata_files['dataset_info.json'].unlink(missing_ok=True)
-        for member in ['label_descriptions.json', 'annotations.csv', 'classes.json']:
-            copy_member(archive, f'fashion-4000/{member}', metadata_files[member])
-        manifest['file_name'] = 'train/' + manifest['ImageId'] + '.jpg'
-        temporary = processed / 'image_manifest.csv.tmp'
-        manifest.to_csv(temporary, index=False)
-        temporary.replace(metadata_files['image_manifest.csv'])
-        copy_member(archive, 'fashion-4000/dataset_info.json', metadata_files['dataset_info.json'])
-
-    print('Готово фотографий:', len(manifest))
+def unpack(bundle, target, prefix="", required=None, refresh=False):
+    target = target.resolve()
+    with ZipFile(bundle) as archive:
+        if required and required not in archive.namelist():
+            raise ValueError(f"В архиве {Path(bundle).name} отсутствует {required}.")
+        for entry in archive.infolist():
+            if entry.is_dir() or not entry.filename.startswith(prefix):
+                continue
+            name = PurePosixPath(entry.filename)
+            output = target / entry.filename.removeprefix(prefix)
+            if (name.is_absolute() or ".." in name.parts or "\\" in str(name) or ":" in str(name)
+                    or stat.S_ISLNK(entry.external_attr >> 16) or not output.resolve().is_relative_to(target)):
+                raise ValueError(f"Недопустимый путь в архиве: {entry.filename}")
+            with archive.open(entry) as source:
+                save(source, output, refresh)
 
 
-def main() -> None:
+def import_images(table, folder, target):
+    with table.open(encoding="utf-8-sig", newline="") as stream:
+        ids = {row["ImageId"] for row in csv.DictReader(stream)}
+    images = {path.stem: path for path in folder.rglob("*")
+              if path.suffix.lower() in {".jpg", ".jpeg"} and path.is_file() and path.stem in ids}
+    existing = {path.stem for path in target.rglob("*.jpg") if path.is_file() and path.stat().st_size}
+    if missing := ids - images.keys() - existing:
+        raise FileNotFoundError(f"В {folder} не найдено {len(missing)} нужных JPEG, например {min(missing)}.")
+    for image in sorted(ids - existing):
+        with images[image].open("rb") as source:
+            save(source, target / f"{image}.jpg")
+
+
+def import_annotations(source, release):
+    with (release / "mask_index.csv").open(newline="") as stream:
+        index = list(csv.DictReader(stream))
+    wanted = {r["ImageId"] for r in index}
+    csv.field_size_limit(32_000_000)
+    selected = {}
+    with source.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.reader(stream)
+        header = next(reader)
+        for row in reader:
+            if row[0] in wanted:
+                selected[sha256(chr(0).join(row).encode()).hexdigest()] = row
+    with TemporaryDirectory(dir=release) as folder:
+        result = Path(folder) / "annotations.csv"
+        with result.open("w", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(header)
+            writer.writerows(selected[r["source_row_sha256"]] for r in index)
+        result.replace(release / "annotations.csv")
+
+
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('dataset', choices=['text', 'fashion'])
+    parser.add_argument("dataset", choices=("text", "fashion"))
+    parser.add_argument("--kaggle-train", type=Path, help="локальная папка JPEG из Kaggle train")
+    parser.add_argument("--kaggle-annotations", type=Path, help="исходный train.csv, если он лежит отдельно от папки train")
+    parser.add_argument("--manual-images", type=Path, help="локальная папка JPEG ручной коллекции")
+    parser.add_argument("--synthetic-archive", type=Path, help="локальный ZIP с синтетикой Fashion")
+    parser.add_argument("--from-hub", action="store_true", help="скачать синтетические сцены из текущего учебного релиза")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
-    if args.dataset == 'text':
-        download_text(root)
-    else:
-        download_fashion(root)
+    if args.dataset == "text":
+        for name in ("text_annotation_submission_2026-11-18.zip", "text_coursework_datasets.zip"):
+            unpack(text_archive(name), root / "data", "data/")
+        print("Готово: data/ruspellgold/ и data/manual_habr/.")
+        return
+
+    release, fashion = root / "data/fashion-4.1.0", root / "data/fashion-people"
+    unpack(fashion_file("training/real-index.zip"), release, refresh=True)
+    source = args.kaggle_annotations or (args.kaggle_train.parent / "train.csv" if args.kaggle_train else None)
+    if source:
+        import_annotations(source, release)
+    if args.synthetic_archive or args.from_hub:
+        archive = args.synthetic_archive or fashion_file("training/fashion-people.zip")
+        unpack(archive, fashion, required="quality/split_review.json", refresh=True)
+    for name in ("pilot-final.csv", "agreement_by_image.csv", "corrections.json"):
+        target = release / "manual" / name
+        with Path(fashion_file(f"manual/pilot/{name}")).open("rb") as source:
+            save(source, target, refresh=True)
+    if args.kaggle_train:
+        import_images(release / "image_manifest.csv", args.kaggle_train, release / "images")
+    if args.manual_images:
+        import_images(release / "manual/pilot-final.csv", args.manual_images, release / "manual/images")
+    elif args.from_hub:
+        with TemporaryDirectory() as directory:
+            unpack(fashion_file("training/yolo26-seg.zip"), Path(directory), "images/H/")
+            import_images(release / "manual/pilot-final.csv", Path(directory), release / "manual/images")
+    print("Готово: таблицы Fashion в data/fashion-4.1.0/, синтетика из указанного архива в data/fashion-people/.")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
