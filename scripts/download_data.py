@@ -14,8 +14,8 @@ from huggingface_hub import hf_hub_download
 
 text_archive = partial(hf_hub_download, "Monyzik/framework-coursework-text", repo_type="dataset",
                        revision="450c1d6ab01dc0074b5f82eacee944fcb1f2fb58", token=False)
-fashion_file = partial(hf_hub_download, "Monyzik/fashion-dataset", repo_type="dataset",
-                       revision="675492a42174b973a4f69dacba44f1e31f0cb6e0", token=False)
+FASHION_REPO = "Monyzik/fashion-dataset"
+FASHION_REVISION = "training-ready-2026-12-13"
 
 
 def save(source, target, refresh=False):
@@ -87,7 +87,9 @@ def main():
     parser.add_argument("--kaggle-annotations", type=Path, help="исходный train.csv, если он лежит отдельно от папки train")
     parser.add_argument("--manual-images", type=Path, help="локальная папка JPEG ручной коллекции")
     parser.add_argument("--synthetic-archive", type=Path, help="локальный ZIP с синтетикой Fashion")
-    parser.add_argument("--from-hub", action="store_true", help="скачать синтетические сцены из текущего учебного релиза")
+    parser.add_argument("--from-hub", action="store_true", help="скачать синтетические сцены и фото H из учебного релиза")
+    parser.add_argument("--fashion-revision", default=FASHION_REVISION,
+                        help="ревизия Fashion на Hugging Face, по умолчанию %(default)s")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     if args.dataset == "text":
@@ -96,6 +98,8 @@ def main():
         print("Готово: data/ruspellgold/ и data/manual_habr/.")
         return
 
+    fashion_file = partial(hf_hub_download, FASHION_REPO, repo_type="dataset",
+                           revision=args.fashion_revision, token=False)
     release, fashion = root / "data/fashion-4.1.0", root / "data/fashion-people"
     unpack(fashion_file("training/real-index.zip"), release, refresh=True)
     source = args.kaggle_annotations or (args.kaggle_train.parent / "train.csv" if args.kaggle_train else None)
@@ -112,11 +116,11 @@ def main():
         import_images(release / "image_manifest.csv", args.kaggle_train, release / "images")
     if args.manual_images:
         import_images(release / "manual/pilot-final.csv", args.manual_images, release / "manual/images")
-    elif args.from_hub:
+    elif args.synthetic_archive or args.from_hub:
         with TemporaryDirectory() as directory:
             unpack(fashion_file("training/yolo26-seg.zip"), Path(directory), "images/H/")
             import_images(release / "manual/pilot-final.csv", Path(directory), release / "manual/images")
-    print("Готово: таблицы Fashion в data/fashion-4.1.0/, синтетика из указанного архива в data/fashion-people/.")
+    print(f"Fashion {args.fashion_revision}: таблицы в data/fashion-4.1.0/, учебный набор в data/fashion-people/.")
 
 
 if __name__ == "__main__":
