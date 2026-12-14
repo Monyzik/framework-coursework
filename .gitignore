@@ -21,7 +21,11 @@ Thumbs.db
 *~
 
 # Локальные данные и результаты
-/data/
+/data/*
+!/data/fashion-training-results/
+/data/fashion-training-results/*
+!/data/fashion-training-results/*.csv
+!/data/fashion-training-results/manifest.json
 /dist/
 /build/
 *.zip

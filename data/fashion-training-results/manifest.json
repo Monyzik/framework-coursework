@@ -1,0 +1,33 @@
+{
+  "dataset_revision": "3eff95f8be010e3747c3389ea4c9b50d0b3c4be7",
+  "dataset_id": "8d105be01fa32d841445416be56cfa139e2b47df55d42a117ac7f9f810b156c0",
+  "model": "YOLO26n-seg",
+  "epochs_per_run": 20,
+  "global_runs": 5,
+  "fold_runs": 20,
+  "history_rows": 500,
+  "test_rows": 25,
+  "source_test_reports": {
+    "global": "evaluation-global-52f5c0ae375e578f.csv",
+    "fold-1": "evaluation-fold-1-fade0beb3383ebe8.csv",
+    "fold-2": "evaluation-fold-2-484af72cebceaf53.csv",
+    "fold-3": "evaluation-fold-3-21154854fe451bde.csv",
+    "fold-4": "evaluation-fold-4-c5309fcf2da8e801.csv",
+    "fold-5": "evaluation-fold-5-aa3e54dcadda39d1.csv"
+  },
+  "split_protocol": {
+    "sha256": "b6ac234c78647877f58b736c39c8ee24d64dedc6ee5adbc8494f161c7ae0fcdb",
+    "seed": 42,
+    "real_photo_groups": 5129,
+    "development_only_train_images": 610
+  },
+  "source_equal_steps_report": "runs/fold-1-equal-1035/summary.json",
+  "files_sha256": {
+    "history.csv": "2100c09a63860ca0fc6c5657708888e04bdf9359fbf9789857b256406ea3d722",
+    "evaluation.csv": "8bdcd4aa6b25088e55d9eb1b1a2656db8c766664c6f5cdf2ce7dd3038c74d96b",
+    "fold_aggregate.csv": "258ee5aaca6fc6e8b9b69f0df431e847b9ceffe2d8bf93c9ea1c4574d915299d",
+    "runs.csv": "e4b23eddcc56b07c629d74bc450c69d93a5afaccf4f2c67bb95eb60d72101332",
+    "splits.csv": "f7c691462454eb73b4f080ebf45b808855970fcf7a26d5ae54ebd28b3618b1d7",
+    "equal_steps.csv": "dda18aeb3480f8d20ccba6018bfbf3220387613f2449f834e48e92ec78365bff"
+  }
+}

@@ -1,44 +1,66 @@
-# Обогащение данных: текст и одежда
+# Исправление опечаток и сегментация одежды
 
-Проверяем, как ручные примеры и синтетика влияют на исправление опечаток и сегментацию одежды. Выберите строку в таблице и открывайте ноутбуки слева направо. Для чтения сохранённых графиков и результатов достаточно открыть `.ipynb`.
+Проверяем, как ручная разметка и синтетические данные влияют на качество моделей. Для каждой задачи сравниваем четыре варианта обучения на пяти фолдах и отдельном тесте.
 
-| Задача | 1. Данные и ручная разметка | 2. Создание и анализ синтетики | 3. Обучение и оценка |
+## Ноутбуки
+
+Графики и примеры предсказаний можно посмотреть без запуска кода.
+
+| Задача | Данные и разметка | Синтетика | Обучение и оценка |
 |---|---|---|---|
-| Опечатки в RuSpellGold | [Корпус и согласие аннотаторов](notebooks/text/text_EDA.ipynb) | [Как внесены опечатки, перплексия и t-SNE](notebooks/text/text_synthetic.ipynb) | [Пять вариантов и результаты](notebooks/text/text_training.ipynb) |
-| Одежда, Fashion 4.1.0 | [Фото, маски и согласие аннотаторов](notebooks/fashion/fashion_EDA.ipynb) | [Текущая синтетика и проверка качества](https://huggingface.co/datasets/Monyzik/fashion-dataset/tree/training-ready-2026-12-13) | [Подготовка выборок и YOLO26n-seg](notebooks/fashion/fashion_training.ipynb) |
+| Опечатки в RuSpellGold | [Анализ текстов](notebooks/text/text_EDA.ipynb) | [Генерация опечаток](notebooks/text/text_synthetic.ipynb) | [Корректор](notebooks/text/text_training.ipynb) |
+| Одежда на фото | [Анализ масок](notebooks/fashion/fashion_EDA.ipynb) | [Создание сцен](notebooks/fashion/fashion_synthetic.ipynb) | [YOLO26n-seg](notebooks/fashion/fashion_training.ipynb) |
 
-**R** — исходные данные, **H** — ручные примеры, **S** — синтетика. Сравниваем R, R+H, R+S, R+H+S и R+S_eq. В последнем варианте добавляем столько синтетических примеров, сколько ручных в R+H.
+## Лучшие результаты на тесте
+
+- [Текст](docs/text-results/test_metrics.csv) — добавление 100 примеров с ручной разметкой повысило микро-F1 с 27,52 % до 28,48 %.
+- [Фото](docs/fashion-results.md) — сочетание ручной разметки и синтетики повысило mAP50–95 по маскам с 44,98 % до 48,59 %.
 
 ## Запуск
 
-Нужен Python 3.11 или новее. Откройте корень проекта в редакторе с поддержкой Jupyter, например в PyCharm. При первом запуске на macOS или Linux создайте окружение в терминале:
+Нужен Python 3.11 или новее. В корне проекта создайте окружение и выберите его как ядро Jupyter.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-Для имеющегося окружения достаточно активации. Выполните команды для своей задачи и выберите это же окружение как ядро ноутбука. Если зависимости и данные уже установлены, сразу переходите к таблице ноутбуков.
-
-**Текст.** Загрузчик получает корпус, готовые разбиения, разметку Habr и синтетику. После загрузки нажмите «Выполнить все ячейки» в выбранном ноутбуке. Ноутбук обучения сохраняет таблицы в `data/ruspellgold/experiments/`.
+**Текст.** Скрипт скачает [корпус, разметку и синтетику](https://huggingface.co/datasets/Monyzik/framework-coursework-text).
 
 ```bash
 python scripts/install_dependencies.py text
 python scripts/download_data.py text
 ```
 
-**Одежда.** Учебная серия использует релиз `training-ready-2026-12-13` с исправленными группами съёмок. Получите папку JPEG `train` и таблицу `train.csv` из [набора Kaggle](https://www.kaggle.com/competitions/imaterialist-fashion-2020-fgvc7/data). Для запуска используйте этот репозиторий или [комплект курсовой на Hugging Face](https://huggingface.co/datasets/Monyzik/fashion-dataset/resolve/training-ready-2026-12-13/training/coursework.zip).
-
-Загрузчик восстанавливает разметку R из `train.csv`, копирует нужные JPEG и получает H и S. Укажите `--kaggle-annotations /path/to/train.csv`, если таблица лежит отдельно. Архив той же ревизии можно передать через `--synthetic-archive`.
+**Фото.** Скачайте с [Kaggle](https://www.kaggle.com/competitions/imaterialist-fashion-2020-fgvc7/data) папку `train` и файл `train.csv`. Положите их в один каталог. В команде укажите путь к папке `train`. Скрипт загрузит [остальные данные](https://huggingface.co/datasets/Monyzik/fashion-dataset).
 
 ```bash
 python scripts/install_dependencies.py fashion
-python scripts/download_data.py fashion --from-hub \
-  --kaggle-train /path/to/kaggle/train
+python scripts/download_data.py fashion --from-hub --kaggle-train /path/to/kaggle/train
 ```
 
-В [ноутбуке обучения](notebooks/fashion/fashion_training.ipynb) включите `PREPARE`, `TRAIN` и `EVALUATE`. Для первой проверки CUDA и сохранения метрик задайте `RUN_PARTITIONS = ("fold-1",)`, `RUN_VARIANTS = ("R+H+S",)`, `EPOCHS = 1`, `BATCH = 8`, `DEVICE = "0"` и `RUNS = OUTPUT / "runs-smoke"`. Для серии восстановите `EPOCHS = 20` и `RUNS = OUTPUT / "runs"`. Сначала выполните все варианты на пяти фолдах. После фиксации настроек используйте общее разбиение с 546 реальными тестовыми фото. Ноутбук сохраняет `best.pt`, параметры и метрики каждого прогона.
+По умолчанию ноутбук YOLO строит графики по [сохранённым метрикам](data/fashion-training-results/) без повторного обучения.
 
-[Подготовительный ноутбук на Hugging Face](https://huggingface.co/datasets/Monyzik/fashion-dataset/blob/training-ready-2026-12-13/training/prepare.ipynb) также собирает одну конфигурацию и выводит команду для пробной эпохи YOLO.
+<details>
+<summary>Как повторить все 24 запуска на GPU</summary>
 
-[Данные по тексту](https://huggingface.co/datasets/Monyzik/framework-coursework-text) · [Манифесты Fashion](https://huggingface.co/datasets/Monyzik/fashion-dataset) · [Правила разметки](https://docs.google.com/document/d/1lx5aaPe3wv-ph6kmOpC8_nrCsd7wjaRdiBpKLUwXsyA/edit) · [Требования курсовой](https://docs.google.com/document/d/11FImvh4eHeRWtcnD9d7clp5odWMGEvZi_blaD6-a8go/edit)
+В ячейке настроек ноутбука YOLO замените значения этих переменных. Для результатов выберите новую папку.
+
+```python
+RUNS = OUTPUT / "runs-full"
+PREPARE = TRAIN = EVALUATE = True
+RUN_PARTITIONS = PARTITIONS
+RUN_VARIANTS = VARIANTS
+```
+
+Выполните все ячейки. Каждый вариант обучается на пяти фолдах и на всей обучающей выборке.
+
+</details>
+
+## Инструменты
+
+- Разметка и загрузка данных — Label Studio, Hugging Face Hub.
+- Анализ — Jupyter, pandas, NumPy, SciPy, scikit-learn, Matplotlib, RapidFuzz, psutil.
+- Изображения и сегментация — Pillow, PyTorch, torchvision, Ultralytics YOLO, pytorch-fid.
+
+[Зависимости](pyproject.toml) · [Правила разметки](https://docs.google.com/document/d/1lx5aaPe3wv-ph6kmOpC8_nrCsd7wjaRdiBpKLUwXsyA/edit) · [Задание](https://docs.google.com/document/d/11FImvh4eHeRWtcnD9d7clp5odWMGEvZi_blaD6-a8go/edit)
