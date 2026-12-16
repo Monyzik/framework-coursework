@@ -1,138 +1,71 @@
-# Курсовой проект
+# Исправление опечаток и сегментация одежды
 
-Исследуем влияние ручного и искусственного обогащения данных.
+Проверяем, как ручная разметка и синтетические данные влияют на качество моделей. Для каждой задачи сравниваем четыре варианта обучения на пяти фолдах и отдельном тесте.
 
-## Данные
+## Ноутбуки
 
-- **Fashion** — очищенная основа версии 4.0.0, **3922 фото и 5500 масок** четырёх классов.
-  [Датасет Hugging Face](https://huggingface.co/datasets/Monyzik/fashion-4000),
-  [исходный iMaterialist Fashion 2020](https://www.kaggle.com/competitions/imaterialist-fashion-2020-fgvc7/overview).
-- **RuSpellGold** — 1711 пар «текст — исправление».
-  [Источник](https://huggingface.co/datasets/RussianNLP/RuSpellGold/blob/8b6694e45ac9222bc705ee4af9d6367ac083ff5c/data/complete_test/test.json).
+Графики и примеры предсказаний можно посмотреть без запуска кода.
 
-Целевые классы: рубашки и блузки (`0`), футболки, майки и топы (`1`), брюки (`6`), платья (`10`).
-Свитера, свитшоты и худи исключены из класса `1`; исходный класс свитеров `2` больше не объединяется с ним.
-Исходная категория `1` включает также свитшоты, поэтому одного отбора по ClassId недостаточно — используется проверенная очищенная разметка.
+| Задача | Данные и разметка | Синтетика | Обучение и оценка |
+|---|---|---|---|
+| Опечатки в RuSpellGold | [Анализ текстов](notebooks/text/text_EDA.ipynb) | [Генерация опечаток](notebooks/text/text_synthetic.ipynb) | [BiLSTM](notebooks/text/text_training.ipynb) |
+| Одежда на фото | [Анализ масок](notebooks/fashion/fashion_EDA.ipynb) | [Создание сцен](notebooks/fashion/fashion_synthetic.ipynb) | [YOLO26n-seg](notebooks/fashion/fashion_training.ipynb) |
 
-После очистки сохранены 438 фото / 441 маска рубашек и блузок, 1522 фото / 1553 маски футболок и топов,
-1748 фото / 1753 маски брюк и 1747 фото / 1753 маски платьев. Частоты фото пересекаются.
-Удалены 314 масок верхнего класса и 78 фото без оставшихся целевых объектов.
-Оставшиеся маски и байты фотографий не изменены. 14 мелких или перекрытых объектов сохранены
-для дополнительного согласования в `data/processed/review_pending.csv`.
+## Лучшие результаты на тесте
 
-Локальные данные:
-
-- `data/raw/imaterialist/train/` — активные фотографии; `label_descriptions.json` — исходная таксономия.
-- `data/processed/selected_annotations.csv` — одна строка на предмет, маска в RLE.
-- `data/processed/image_manifest.csv` — активные фото и присутствующие классы.
-- `data/processed/classes.json` и `dataset_info.json` — целевые классы, версия, количества и правила очистки.
-- `data/processed/excluded_annotations.csv`, `removed_images.csv`, `review_pending.csv` — журнал очистки и спорные объекты.
-- `data/raw/ruspellgold/test.jsonl` — текстовые данные; источник опубликован как тестовый набор, разбиение ещё нужно определить.
-
-Загрузчик обновляет уже скачанную выборку метаданными, не скачивая все JPG заново.
-Фото, исключённые из старого манифеста, перемещаются в `data/processed/backups/before_no_sweatshirts/images/`.
-Резервные копии не входят в активную выборку. Повторный запуск не восстанавливает исключённые предметы.
-В ноутбуке анализируется очищенная разметка; исходный полный `train.csv` автоматически не подменяет её.
-
-### Источник для обогащения Fashion
-
-Добавляем новые фото и сегментационные маски из обучающей части
-[iMaterialist Fashion 2020 на Kaggle](https://www.kaggle.com/competitions/imaterialist-fashion-2020-fgvc7/data).
-Фото сверяются с базовой выборкой по `ImageId`. Для класса футболок, маек и топов применяется правило
-проверки свитшотов и свитеров из раздела «Данные».
-
-Чтобы собрать локальную выборку из оригинальных файлов Kaggle, используйте штатный загрузчик.
-По умолчанию он берёт уже скачанные JPG из `data/raw/imaterialist/.kaggle/train/`.
-
-```bash
-python scripts/download_data.py fashion --kaggle-train-csv /путь/к/train.csv
-```
-
-При необходимости добавьте `--download-kaggle`. Для этого режима нужен установленный и настроенный `kaggle`.
-Загрузчик запрашивает отдельные фото по имени файла партиями по 16 с паузами, учитывает `Retry-After`
-и переиспользует готовые JPG. Можно указать другой каталог с подпапкой `train/` через `--kaggle-images-dir`.
-
-Рабочая выборка `data/processed/fashion_kaggle_enriched/` включает все **3922 фото версии 4.0.0**
-и проверенные добавления из Kaggle. Частоты классов выравниваются за счёт новых фото. Если Kaggle
-ограничивает запросы, загрузчик собирает базу с теми добавлениями, которые уже скачаны.
-При повторной сборке сохраняются все фото и маски из предыдущей полной рабочей выборки.
-
-Флаг `--balance-cached-kaggle` создаёт отдельную выборку для экспериментов с одинаковым числом фото на класс.
-
-Для рубашек берутся снимки с отмеченным воротником. Новые фото топов отбираются по явно указанным подтипам
-маек и топов в исходной разметке. На добавляемом фото в разметке Kaggle присутствует один целевой класс. Сборка сохраняет
-оригинальные JPEG и RLE-маски. Ноутбук открывает полную обогащённую выборку, если она собрана локально.
-Параметр `use_kaggle_enrichment = False` открывает базовую 4.0.0. Решения визуальной проверки добавлений
-хранятся в `data/processed/kaggle_enrichment_exclusions.csv` и учитываются загрузчиком.
+- [Текст](notebooks/text/text_training.ipynb) — на исходных строках лучший микро-F1 у BiLSTM без пополнения (29,69 %). После перестановки букв лучший результат у R+H+S (17,46 %).
+- [Фото](notebooks/fashion/fashion_training.ipynb) — сочетание ручной разметки и синтетики повысило mAP50–95 по маскам с 44,98 % до 48,59 %.
 
 ## Запуск
 
-Нужен Python 3.11+.
+Нужен Python 3.11 или новее. В корне проекта создайте окружение и выберите его как ядро Jupyter.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e .
 ```
 
-Откройте `notebooks/fashion.ipynb` или `notebooks/text.ipynb` и выполните ячейки по порядку.
-Ноутбуки установят недостающие библиотеки и подготовят данные. Разбиения train/validation/test и обучение пока не заданы.
+**Текст.** Скрипт скачает [датасет, разметку и синтетику](https://huggingface.co/datasets/Monyzik/framework-coursework-text).
 
-## Разметка текста
-
-Каждый разметчик запускает Docker на своём компьютере и выполняет `docker compose up -d`
-из папки проекта. Откройте `http://localhost:8080` и создайте проект для текста.
-Проекты и разметка хранятся в томе Docker. Остановка через `docker compose down` сохраняет данные.
-
-Вставьте этот XML в настройки проекта **Labeling Interface → Code**.
-
-```xml
-<View>
-    <Style>.htx-text { white-space: pre-wrap; }</Style>
-    <Text name="source" value="$text"/>
-    <TextArea name="correction" toName="source" rows="5" editable="true"
-              required="true" maxSubmissions="1" placeholder="Вставьте полный текст"/>
-</View>
+```bash
+python scripts/install_dependencies.py text
+python scripts/download_data.py text
 ```
 
-## Разметка одежды
+Выполните [ноутбук BiLSTM](notebooks/text/text_training.ipynb). Он обучает сеть с нуля на четырёх вариантах данных по 30 эпох. Для каждого варианта есть один запуск на общей выборке и пять на фолдах.
 
-Запустите Docker и выполните `docker compose up -d`. Откройте `http://localhost:8080` и создайте проект одежды.
-В существующем проекте измените интерфейс и исправьте прежние метки свитеров/свитшотов.
+Веса сохраняются в `data/text-bilstm`, метрики и графики — в `data/text-bilstm/results`. Если локальные веса, данные и настройки сохранились, при повторном запуске ноутбук пропускает обучение.
 
-Используйте архив [manual/fashion_label_studio_clean.zip](https://huggingface.co/datasets/Monyzik/fashion-4000/resolve/main/manual/fashion_label_studio_clean.zip).
-Локальная копия — `data/manual/fashion_label_studio_clean.zip`. В нём **195 фото**, сохранены папки `batch_01` и `batch_02`.
-Распакуйте архив и импортируйте JPG каждой папки отдельной партией через **Import → Upload Files** в один проект.
-Исходные пять снимков только с трикотажем и нецелевой юбкой/без других видимых нужных вещей исключены.
-Если на фото со свитером видны целевые брюки, платье, рубашка или топ, фото сохранено.
+**Фото.** Скачайте с [Kaggle](https://www.kaggle.com/competitions/imaterialist-fashion-2020-fgvc7/data) папку `train` и файл `train.csv`. Положите их в один каталог. В команде укажите путь к папке `train`. Скрипт загрузит [остальные данные](https://huggingface.co/datasets/Monyzik/fashion-dataset).
 
-Вставьте XML в **Settings → Labeling Interface → Code**:
-
-```xml
-<View>
-    <Image name="image" value="$image"/>
-    <PolygonLabels name="garment" toName="image">
-        <Label value="Рубашка или блузка" background="#9333EA"/>
-        <Label value="Футболка, майка или топ" background="#2563EB"/>
-        <Label value="Брюки" background="#15803D"/>
-        <Label value="Платье" background="#BE185D"/>
-    </PolygonLabels>
-</View>
+```bash
+python scripts/install_dependencies.py fashion
+python scripts/download_data.py fashion --from-hub --kaggle-train /path/to/kaggle/train
 ```
 
-Обводите видимую часть каждого целевого предмета отдельным полигоном. Футболка и раскрытая рубашка поверх неё —
-два разных объекта с метками классов `1` и `0`. Две рубашки или вещи у разных людей — отдельные объекты.
-Джинсы и спортивные брюки входят в класс «Брюки»; шорты и юбки в четыре целевых класса не входят.
+По умолчанию ноутбук YOLO строит графики по [сохранённым метрикам](data/fashion-training-results/) без повторного обучения.
 
-**Не размечайте свитера, вязаные пуловеры/жилеты, свитшоты, худи и вязаные кардиганы как футболки или топы.**
-Тонкие лонгсливы и водолазки из футболочного трикотажа, футболки-поло и летние топы остаются в классе `1`.
-Длина рукава сама по себе не определяет класс. Неясные случаи отправляйте на согласование.
-Свитер поверх рубашки не получает метку `1`; видимые части самой рубашки размечаются классом `0`.
-Если ни одного целевого предмета нет, нажмите **Skip**.
+<details>
+<summary>Как повторить все 24 запуска на GPU</summary>
 
-Журнал проверки пригодности 200 исходных фото находится в `data/manual/cleaning_review.csv`.
-На 12 декабря 2026 года в локальном проекте Label Studio `fotos` есть 195 заданий по этому набору. На 194 фото сохранены 363 полигона,
-у одного фото пустая разметка. Для использования в эксперименте нужен экспорт из Label Studio и проверка этого задания.
+В ячейке настроек ноутбука YOLO замените значения этих переменных. Для результатов выберите новую папку.
 
-Внешний [codebook в Google Docs](https://docs.google.com/document/d/1lx5aaPe3wv-ph6kmOpC8_nrCsd7wjaRdiBpKLUwXsyA/edit)
-не обновлялся этой очисткой; для изменённого состава класса используйте правила выше и опубликованный XML версии 4.0.0.
+```python
+RUNS = OUTPUT / "runs-full"
+PREPARE = TRAIN = EVALUATE = True
+RUN_PARTITIONS = PARTITIONS
+RUN_VARIANTS = VARIANTS
+```
+
+Выполните все ячейки. Каждый вариант обучается на пяти фолдах и на всей обучающей выборке.
+
+</details>
+
+## Инструменты
+
+- Разметка и загрузка данных — Label Studio, Hugging Face Hub.
+- Анализ — Jupyter, pandas, NumPy, SciPy, scikit-learn, Matplotlib, RapidFuzz, psutil.
+- Нейросети — PyTorch, BiLSTM и YOLO26n-seg.
+- Изображения и сегментация — Pillow, torchvision, Ultralytics YOLO, pytorch-fid.
+
+[Зависимости](pyproject.toml) · [Правила разметки](https://docs.google.com/document/d/1lx5aaPe3wv-ph6kmOpC8_nrCsd7wjaRdiBpKLUwXsyA/edit) · [Задание](https://docs.google.com/document/d/11FImvh4eHeRWtcnD9d7clp5odWMGEvZi_blaD6-a8go/edit)

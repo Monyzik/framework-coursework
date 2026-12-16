@@ -1,0 +1,7 @@
+part,train_images,val_images,test_images
+global,4366,546,546
+fold-1,3310,305,751
+fold-2,3309,305,752
+fold-3,3310,305,751
+fold-4,3311,304,751
+fold-5,3311,304,751
