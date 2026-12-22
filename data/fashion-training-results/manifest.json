@@ -3,10 +3,10 @@
   "dataset_id": "8d105be01fa32d841445416be56cfa139e2b47df55d42a117ac7f9f810b156c0",
   "model": "YOLO26n-seg",
   "epochs_per_run": 20,
-  "global_runs": 5,
-  "fold_runs": 20,
-  "history_rows": 500,
-  "test_rows": 25,
+  "global_runs": 6,
+  "fold_runs": 30,
+  "history_rows": 720,
+  "test_rows": 36,
   "source_test_reports": {
     "global": "evaluation-global-52f5c0ae375e578f.csv",
     "fold-1": "evaluation-fold-1-fade0beb3383ebe8.csv",
@@ -23,11 +23,54 @@
   },
   "source_equal_steps_report": "runs/fold-1-equal-1035/summary.json",
   "files_sha256": {
-    "history.csv": "2100c09a63860ca0fc6c5657708888e04bdf9359fbf9789857b256406ea3d722",
-    "evaluation.csv": "8bdcd4aa6b25088e55d9eb1b1a2656db8c766664c6f5cdf2ce7dd3038c74d96b",
-    "fold_aggregate.csv": "258ee5aaca6fc6e8b9b69f0df431e847b9ceffe2d8bf93c9ea1c4574d915299d",
-    "runs.csv": "e4b23eddcc56b07c629d74bc450c69d93a5afaccf4f2c67bb95eb60d72101332",
+    "history.csv": "ab96019845cb1b63c4a73fa243fe9bcee72a8d9f9528882d39f42858eaaa8849",
+    "evaluation.csv": "12a4149ba89fcf1f84033e66eb4f8086565cb62da149e27eda677592a24ff770",
+    "fold_aggregate.csv": "45cadfd691bc769cda4c8effd77788cf70045163bc71ecdac43ae52e03ac973b",
+    "runs.csv": "f8790643d6464b696d0c9f04c610ff6aae56fee68e2418af2af35958aa790455",
     "splits.csv": "f7c691462454eb73b4f080ebf45b808855970fcf7a26d5ae54ebd28b3618b1d7",
-    "equal_steps.csv": "dda18aeb3480f8d20ccba6018bfbf3220387613f2449f834e48e92ec78365bff"
+    "equal_steps.csv": "dda18aeb3480f8d20ccba6018bfbf3220387613f2449f834e48e92ec78365bff",
+    "equal_volume_ids.csv": "c3581c3aadf71cb465878f8ea31b7302df9177a66b7637667a7003ca470d69d7",
+    "training_steps.csv": "79b0d41e2bcff04b301f72540f3d9c4497b25e79f054d2e4cafbabc0dac3c98f",
+    "paired_f1.csv": "48c2ed4f0e819b04408beb10a65d356da21e8e6b37cb85ffa59c1176126086f0",
+    "equal_volume_mask_counts.csv": "5c612137dd557e08f2bba9477de17ce9bd75008210d765d83ee1f4a296feca42"
+  },
+  "extra_runs": 11,
+  "source_control_reports": {
+    "global": "evaluation-global-934a9456a921ff16.csv",
+    "fold-1": "evaluation-fold-1-ede0bd5caf06cc04.csv",
+    "fold-2": "evaluation-fold-2-f60642c45247933b.csv",
+    "fold-3": "evaluation-fold-3-ff989bc71e4c4863.csv",
+    "fold-4": "evaluation-fold-4-a70db63fb47f20d8.csv",
+    "fold-5": "evaluation-fold-5-fced75947ad4c850.csv"
+  },
+  "training_batches": {
+    "global-R+H+S_eq": 16,
+    "fold-1-R+S_eq": 32,
+    "fold-1-R+H+S_eq": 32,
+    "fold-2-R+S_eq": 32,
+    "fold-2-R+H+S_eq": 32,
+    "fold-3-R+S_eq": 32,
+    "fold-3-R+H+S_eq": 32,
+    "fold-4-R+S_eq": 64,
+    "fold-4-R+H+S_eq": 64,
+    "fold-5-R+S_eq": 64,
+    "fold-5-R+H+S_eq": 64
+  },
+  "evaluation_batches": {
+    "global": 16,
+    "fold-1": 32,
+    "fold-2": 32,
+    "fold-3": 32,
+    "fold-4": 32,
+    "fold-5": 32
+  },
+  "controls_manifest_sha256": "aa8b4d4064657ec0721bd653c61757a328595f196c5a4079038994f8de807e29",
+  "controls_environment": {
+    "gpu": "NVIDIA GeForce RTX 3090",
+    "torch": "2.11.0+cu126",
+    "torchvision": "0.26.0+cu126",
+    "ultralytics": "8.4.236",
+    "python": "3.14.4 (main, Aug 20 2026, 10:41:58) [GCC 15.2.0]",
+    "cuda": "12.6"
   }
 }

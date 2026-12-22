@@ -21,6 +21,7 @@ Thumbs.db
 *~
 
 # Локальные данные и результаты
+/scripts/export_fashion_results.py
 /data/*
 !/data/fashion-training-results/
 /data/fashion-training-results/*
